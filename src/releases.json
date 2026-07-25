@@ -2,6 +2,19 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.2.32",
+      "date": "2026-07-25",
+      "status": "published",
+      "commit": null,
+      "summary": "Repository indexing now uses supported provider models with automatic fallbacks.",
+      "changes": [
+        { "kind": "fixed", "text": "Replaced the retired `deepseek-chat` index model with DeepSeek V4 Pro and automatic V4 Flash fallback." },
+        { "kind": "changed", "text": "Updated direct OpenAI and GLM defaults and repository indexing to the verified `gpt-5` and `glm-5` model IDs." },
+        { "kind": "fixed", "text": "Retried repository indexing with provider-compatible fallback models when the preferred request fails." },
+        { "kind": "changed", "text": "Made Anthropic, OpenRouter, OpenAI, GLM, DeepSeek, and custom-provider index selection respect available model catalogs and configured defaults." }
+      ]
+    },
+    {
       "version": "0.2.31",
       "date": "2026-07-25",
       "status": "published",

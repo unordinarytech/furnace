@@ -106,6 +106,19 @@ test("providers", async (t) => {
     assert.equal(anthropic.protocol, "anthropic")
   })
 
+  await t.test("BUILTIN_PROVIDERS uses DeepSeek V4 Pro by default", async () => {
+    const { BUILTIN_PROVIDERS } = await import("../dist/providers/registry.js")
+    const deepseek = BUILTIN_PROVIDERS.find((p) => p.id === "deepseek")
+    assert.ok(deepseek)
+    assert.equal(deepseek.defaultModel, "deepseek-v4-pro")
+  })
+
+  await t.test("BUILTIN_PROVIDERS uses verified OpenAI and GLM model IDs", async () => {
+    const { BUILTIN_PROVIDERS } = await import("../dist/providers/registry.js")
+    assert.equal(BUILTIN_PROVIDERS.find((p) => p.id === "openai")?.defaultModel, "gpt-5")
+    assert.equal(BUILTIN_PROVIDERS.find((p) => p.id === "glm")?.defaultModel, "glm-5")
+  })
+
   await t.test("OpenRouter requests serialize cache-control hints", async () => {
     const { createOpenAICompatibleProvider } = await import("../dist/providers/openai-compatible.js")
     const originalFetch = globalThis.fetch

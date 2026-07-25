@@ -157,7 +157,7 @@ export async function resolveBackgroundRepoIndexConfig(
     if (!definition) continue
     const { apiKey } = await resolveProviderKey(definition, customProviders)
     if (!apiKey) continue
-    const model = selectCheapIndexModel(definition, models)
+    const model = selectBackgroundIndexModel(definition, models)
     return {
       ...config,
       apiKey,
@@ -173,10 +173,10 @@ export async function resolveBackgroundRepoIndexConfig(
   return { ...config, apiKey: "" }
 }
 
-function selectCheapIndexModel(definition: ProviderDefinition, models: ProviderModel[]): string {
+export function selectBackgroundIndexModel(definition: ProviderDefinition, models: ProviderModel[]): string {
   const candidates = models.filter((model) => model.providerId === definition.id)
   const patterns = definition.id === "openai"
-    ? [/gpt-4o-mini/i, /gpt-4\.1-mini/i, /\bmini\b/i]
+    ? [/gpt-5(?:\s|$)/i, /gpt-4o-mini/i, /gpt-4\.1-mini/i, /\bmini\b/i]
     : definition.id === "anthropic"
       ? [/claude-haiku-4-5/i, /haiku.*4[.-]?5/i, /haiku/i]
       : [/anthropic\/claude-haiku-4\.5/i, /haiku.*4[.-]?5/i, /claude.*haiku/i]
@@ -184,7 +184,7 @@ function selectCheapIndexModel(definition: ProviderDefinition, models: ProviderM
     const match = candidates.find((candidate) => pattern.test(`${candidate.id} ${candidate.name}`))
     if (match) return match.id
   }
-  if (definition.id === "openai") return "gpt-4o-mini"
+  if (definition.id === "openai") return "gpt-5"
   if (definition.id === "anthropic") return "claude-haiku-4-5"
   return "anthropic/claude-haiku-4.5"
 }

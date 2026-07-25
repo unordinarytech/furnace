@@ -140,39 +140,73 @@ export async function recordRepoIndexOnboardingDecision(
 }
 
 export function selectRepoIndexModel(config: FurnaceConfig, models: Array<OpenRouterModel & { providerId?: string }> = []): string {
+  return repoIndexModelCandidates(config, models)[0]
+}
+
+export function repoIndexModelCandidates(
+  config: FurnaceConfig,
+  models: Array<OpenRouterModel & { providerId?: string }> = [],
+): string[] {
   const preferredPatterns = preferredModelPatterns(config.provider)
   const compatible = models.filter((model) => !model.providerId || model.providerId === config.provider)
+  const selected: string[] = []
+  const append = (model: string | undefined): void => {
+    if (model && !selected.includes(model)) selected.push(model)
+  }
   for (const pattern of preferredPatterns) {
     const match = compatible.find((model) => pattern.test(`${model.id} ${model.name}`))
-    if (match) return match.id
+    append(match?.id)
   }
-  return config.providerConfig.defaultModel || config.model
+  if (config.provider === "deepseek") {
+    return ["deepseek-v4-pro", "deepseek-v4-flash"]
+  }
+  for (const model of defaultIndexModels(config.provider)) {
+    if (!compatible.length || compatible.some((candidate) => candidate.id === model)) append(model)
+  }
+  for (const model of [config.providerConfig.defaultModel, config.model]) {
+    if (!compatible.length || compatible.some((candidate) => candidate.id === model)) append(model)
+  }
+  if (!selected.length) append(compatible[0]?.id)
+  return selected
 }
 
 export async function generateRepoIndex(input: {
+  complete?: typeof completeOpenRouterResponse
   config: FurnaceConfig
   cwd: string
   models?: OpenRouterModel[]
 }): Promise<{ content: string; model: string; path: string }> {
+  const complete = input.complete ?? completeOpenRouterResponse
   const git = await probeRepoGit(input.cwd)
   const root = git?.root ?? resolve(input.cwd)
   const snapshot = await collectRepoIndexSnapshot(root)
-  const model = selectRepoIndexModel(input.config, input.models)
+  const models = repoIndexModelCandidates(input.config, input.models)
   const generatedAt = new Date().toISOString()
-  const body = await completeOpenRouterResponse(
-    { ...input.config, modelSettings: { fast: true } },
-    [
-      {
-        role: "system",
-        content: "Create concise repository orientation notes for a coding agent. Focus on where to look for common work. Do not produce exhaustive file-by-file documentation.",
-      },
-      {
-        role: "user",
-        content: renderRepoIndexPrompt(snapshot),
-      },
-    ],
-    { maxTokens: 2200, model },
-  )
+  const messages = [
+    {
+      role: "system" as const,
+      content: "Create concise repository orientation notes for a coding agent. Focus on where to look for common work. Do not produce exhaustive file-by-file documentation.",
+    },
+    {
+      role: "user" as const,
+      content: renderRepoIndexPrompt(snapshot),
+    },
+  ]
+  let body = ""
+  let model = models[0]
+  for (const [index, candidate] of models.entries()) {
+    try {
+      body = await complete(
+        { ...input.config, modelSettings: { fast: true } },
+        messages,
+        { maxTokens: 2200, model: candidate },
+      )
+      model = candidate
+      break
+    } catch (error) {
+      if (index === models.length - 1) throw error
+    }
+  }
 
   const content = renderRepoIndexDocument({ body, generatedAt, snapshot })
   const path = repoIndexPath(root)
@@ -335,10 +369,17 @@ function renderFallbackRepoIndex(snapshot: RepoIndexSnapshot): string {
 
 function preferredModelPatterns(provider: string): RegExp[] {
   if (provider === "anthropic") return [/haiku/i]
-  if (provider === "openai") return [/gpt-4o-mini/i, /gpt-4\.1-mini/i, /\bmini\b/i]
-  if (provider === "deepseek") return [/deepseek-chat/i, /chat/i]
-  if (provider === "glm") return [/flash/i, /air/i, /glm-4/i]
+  if (provider === "openai") return [/gpt-5(?:\s|$)/i, /gpt-4o-mini/i, /gpt-4\.1-mini/i, /\bmini\b/i]
+  if (provider === "deepseek") return [/deepseek-v4-pro/i, /\bv4[- ]?pro\b/i, /deepseek-v4-flash/i]
+  if (provider === "glm") return [/glm-5(?:\s|$)/i, /flash/i, /air/i, /glm-4/i]
   return [/haiku.*4\.?5/i, /claude.*haiku/i, /gpt-4o-mini/i, /gpt-4\.1-mini/i, /\bmini\b/i]
+}
+
+function defaultIndexModels(provider: string): string[] {
+  if (provider === "anthropic") return ["claude-haiku-4-5"]
+  if (provider === "openai") return ["gpt-5", "gpt-4o"]
+  if (provider === "glm") return ["glm-5", "glm-4"]
+  return []
 }
 
 async function buildRepoIndexMeta(cwd: string, snapshot: RepoIndexSnapshot, generatedAt: string): Promise<RepoIndexMeta> {

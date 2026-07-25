@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-const { createRepoIndexService } = await import("../../dist/repo-index/service.js")
+const { createRepoIndexService, selectBackgroundIndexModel } = await import("../../dist/repo-index/service.js")
 
 function config(policy = "every-git-push") {
   return {
@@ -26,6 +26,22 @@ function config(policy = "every-git-push") {
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+test("background OpenAI indexing prefers the verified GPT-5 model ID", () => {
+  const definition = {
+    id: "openai",
+    displayName: "OpenAI",
+    baseUrl: "https://api.openai.com/v1",
+    protocol: "openai-compatible",
+    envVar: "OPENAI_API_KEY",
+    defaultModel: "gpt-5",
+  }
+  assert.equal(selectBackgroundIndexModel(definition, []), "gpt-5")
+  assert.equal(selectBackgroundIndexModel(definition, [
+    { id: "gpt-4o-mini", name: "GPT 4o Mini", providerId: "openai" },
+    { id: "gpt-5", name: "GPT 5", providerId: "openai" },
+  ]), "gpt-5")
+})
 
 test("every-git-push reindexes in background when upstream changes and coalesces polls", async () => {
   let poll
