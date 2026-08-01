@@ -6,7 +6,7 @@
 
 [![npm](https://img.shields.io/npm/v/cook-furnace)](https://www.npmjs.com/package/cook-furnace)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Issues](https://img.shields.io/github/issues/amoreX/furnace)](https://github.com/amoreX/furnace/issues)
+[![Issues](https://img.shields.io/github/issues/unordinarytech/furnace)](https://github.com/unordinarytech/furnace/issues)
 
 Furnace is a local coding-agent CLI with a real TUI, typed tools, permission gates, resumable sessions, provider switching, and both interactive and headless workflows.
 
