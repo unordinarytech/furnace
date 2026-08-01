@@ -79,7 +79,7 @@ The model still does the coding. Furnace provides the runtime around it: provide
 
 Requirements:
 
-- Node.js 22.x
+- Node.js 22.x or later
 - Git
 - A provider API key configured through `/login` or environment variables
 
