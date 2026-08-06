@@ -86,17 +86,29 @@ function startPlayback(streamUrl: string): Playback {
     spawn("open", [streamUrl], { detached: true, stdio: "ignore" }).unref()
     return { canStop: false, label: "browser" }
   }
+  if (player === "browser") {
+    spawn("rundll32", ["url.dll,FileProtocolHandler", streamUrl], { detached: true, stdio: "ignore" }).unref()
+    return { canStop: false, label: "browser" }
+  }
   return { canStop: false, label: "no local player found" }
 }
 
-function detectPlayer(): "afplay" | "ffplay" | "mpv" | "open" | undefined {
-  for (const candidate of ["mpv", "ffplay", "afplay", "open"] as const) {
-    if (hasCommand(candidate)) return candidate
+export type LofiPlayerCandidate = "afplay" | "browser" | "ffplay" | "mpv" | "open"
+
+export function lofiPlayerCandidates(platform: NodeJS.Platform): readonly LofiPlayerCandidate[] {
+  if (platform === "win32") return ["mpv", "ffplay", "browser"]
+  return ["mpv", "ffplay", "afplay", "open"]
+}
+
+function detectPlayer(): LofiPlayerCandidate | undefined {
+  for (const candidate of lofiPlayerCandidates(process.platform)) {
+    if (candidate === "browser" || hasCommand(candidate)) return candidate
   }
   return undefined
 }
 
 function hasCommand(command: string): boolean {
+  if (process.platform === "win32") return spawnSync("where", [command], { stdio: "ignore" }).status === 0
   return spawnSync("/bin/sh", ["-lc", `command -v ${shellQuote(command)}`], { stdio: "ignore" }).status === 0
 }
 
