@@ -27,3 +27,10 @@ test("interrupt and startup copy stay concise and accurate", async () => {
   assert.equal(isWorkingSessionNavigationCommand("/history"), true)
   assert.equal(isWorkingSessionNavigationCommand("/model"), false)
 })
+
+test("/bug picks a native, shell-free opener per platform", async () => {
+  const { resolveBugReportOpener } = await import("../dist/interactive-session-controller.js")
+  assert.deepEqual(resolveBugReportOpener("darwin"), { command: "open", args: [] })
+  assert.deepEqual(resolveBugReportOpener("linux"), { command: "xdg-open", args: [] })
+  assert.deepEqual(resolveBugReportOpener("win32"), { command: "rundll32", args: ["url.dll,FileProtocolHandler"] })
+})
