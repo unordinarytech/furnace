@@ -67,6 +67,12 @@ export function isWorkingSessionNavigationCommand(name: string): boolean {
   return name === "/new" || isHistoryCommand(name)
 }
 
+export function resolveBugReportOpener(platform: NodeJS.Platform): { command: string; args: string[] } {
+  if (platform === "darwin") return { command: "open", args: [] }
+  if (platform === "win32") return { command: "rundll32", args: ["url.dll,FileProtocolHandler"] }
+  return { command: "xdg-open", args: [] }
+}
+
 export const MISSING_API_KEY_NOTICE = "No API key configured. Use /login to configure API keys."
 
 export async function runInteractive(input: {
@@ -699,8 +705,8 @@ export async function runInteractive(input: {
     if (command.name === "/bug") {
       const title = command.argument.trim()
       const url = `https://github.com/amoreX/furnace/issues/new${title ? `?title=${encodeURIComponent(title)}` : ""}`
-      const opener = process.platform === "darwin" ? "open" : "xdg-open"
-      const result = spawnSync(opener, [url])
+      const { command: opener, args: openerArgs } = resolveBugReportOpener(process.platform)
+      const result = spawnSync(opener, [...openerArgs, url])
       if (result.status !== 0) showTransientStatus(`File a bug at: ${url}`, 8000)
       else showTransientStatus("Opening browser for bug report.")
       return
